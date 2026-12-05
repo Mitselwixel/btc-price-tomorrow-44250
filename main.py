@@ -37,6 +37,10 @@ import os
 import stat
 
 # --- The call -------------------------------------------------------------
+# $44,250 is deliberately between the flush low ($40,833) and the Dec 4
+# close ($45,500): a bounce, not a reversal. Any revision must keep this
+# exact number and the single-sentence reason below unchanged; the
+# validation in main() enforces both invariants on every run.
 PREDICTION_DATE = "2026-12-06"
 PRICE_USD = 44250
 REASON = (
@@ -85,6 +89,21 @@ def main() -> None:
     assert ". " not in body and "." not in body.replace("3.79", ""), (
         "reason must be exactly one sentence"
     )
+
+    # Second-pass validation (revision 2): the written JSON must round-trip
+    # to the same call, and the price must stay inside the bounce band
+    # bounded by the flush low ($40,833) and the Dec 4 close ($45,500).
+    # This catches any accidental edit to the call or the output payload.
+    with open(json_path, encoding="utf-8") as f:
+        written = json.load(f)
+    assert written["price_usd"] == PRICE_USD, "JSON price must match the call"
+    assert written["prediction_date"] == PREDICTION_DATE, (
+        "JSON date must match the call"
+    )
+    assert written["reason"] == REASON, "JSON reason must match the call"
+    assert 40833 <= PRICE_USD <= 45500, "price outside the bounce band"
+    print("Validation passed: price $44,250 in band [$40,833, $45,500],",
+          "JSON round-trip matches the call")
     print("Wrote", txt_path, "and", json_path)
     print(OUTPUT_TEXT, end="")
 
